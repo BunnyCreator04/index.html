@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZYNTROPIC | Manga Archives</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Syncopate:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        :root {
+            --bg-deep: #050505;
+            --bg-panel: rgba(20, 20, 20, 0.95);
+            --text-main: #f0f0f0;
+            --text-muted: #888;
+            --accent: #ff0055; /* Manga Color */
+            --live-color: #00ff88;
+            --absolute-color: #ffd700;
+            --admin-color: #ff3333;
+            --border: 1px solid rgba(255, 255, 255, 0.08);
+            --glass: blur(20px) saturate(180%);
+            --ease: cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        /* Absolute Being Theme Override */
+        body.absolute-mode {
+            --accent: var(--absolute-color);
+            --bg-deep: #080805;
+        }
+        body.absolute-mode .card:hover {
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.2);
+        }
+        
+        /* Admin Theme Override */
+        body.admin-mode {
+            --accent: var(--admin-color);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            width: 100vw;
+            transition: 0.5s;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* --- SCROLLBARS --- */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-deep); }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+        /* --- 3D BACKGROUND --- */
+        #webgl-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0; pointer-events: none; opacity: 0.5;
+        }
+
+        /* --- TOP NAVIGATION BAR --- */
+        .navbar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 1rem 2rem; position: fixed; width: 100%; top: 0; z-index: 100;
+            background: rgba(5,5,5,0.9); backdrop-filter: var(--glass);
+            border-bottom: var(--border);
+        }
+
+        .nav-left { display: flex; align-items: center; gap: 20px; }
+        
+        .hamburger {
+            cursor: pointer; font-size: 1.2rem; color: #fff; transition: 0.3s;
+        }
+        .hamburger:hover { color: var(--accent); }
+
+        .logo { 
+            font-family: 'Syncopate', sans-serif; font-weight: 700; letter-spacing: 2px; 
+            cursor: pointer; font-size: 1.1rem;
+        }
+
+        .nav-right { display: flex; align-items: center; gap: 20px; }
+        
+        .live-toggle {
+            display: flex; align-items: center; gap: 8px; font-family: 'Syncopate', sans-serif;
+            font-size: 0.7rem; cursor: pointer; padding: 5px 12px; border: 1px solid #333;
+            border-radius: 20px; transition: 0.3s; color: #666;
+        }
+        .live-toggle.active {
+            border-color: var(--live-color); color: var(--live-color); background: rgba(0, 255, 136, 0.1);
+        }
+        .live-dot {
+            width: 6px; height: 6px; border-radius: 50%; background: #666;
+        }
+        .live-toggle.active .live-dot {
+            background: var(--live-color); box-shadow: 0 0 10px var(--live-color);
+            animation: pulse 1s infinite;
+        }
+
+        /* Skills Button */
+        .skills-btn {
+            display: flex; align-items: center; gap: 8px; font-family: 'Syncopate', sans-serif;
+            font-size: 0.7rem; cursor: pointer; padding: 5px 15px; border: 1px solid var(--accent);
+            border-radius: 4px; transition: 0.3s; color: var(--accent); background: rgba(255, 0, 85, 0.1);
+        }
+        .skills-btn:hover { background: var(--accent); color: #000; }
+
+        .user-indicator {
+            font-size: 0.8rem; display: flex; align-items: center; gap: 10px; 
+            cursor: pointer; padding: 5px 15px; border: var(--border); border-radius: 30px;
+            transition: 0.3s;
+        }
+        .user-indicator:hover { border-color: var(--accent); background: rgba(255,255,255,0.05); }
+
+        /* Evolution Badge */
+        .evolution-badge {
+            font-family: 'Syncopate', sans-serif; font-size: 0.65rem; padding: 4px 10px;
+            border: 1px solid #333; color: #888; border-radius: 4px;
+            text-transform: uppercase; letter-spacing: 1px; cursor: help;
+            transition: 0.5s;
+        }
+
+        /* --- SIDEBAR DRAWER --- */
+        .sidebar-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 499; display: none;
+            backdrop-filter: blur(5px);
+        }
+        
+        .sidebar {
+            position: fixed; top: 0; left: -300px; width: 280px; height: 100%;
+            background: #0a0a0a; border-right: var(--border); z-index: 500;
+            padding: 80px 20px 20px 20px; display: flex; flex-direction: column; gap: 10px;
+            transition: 0.4s var(--ease);
+        }
+        .sidebar.active { left: 0; }
+
+        .sidebar-item {
+            padding: 15px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 15px;
+            color: #aaa; transition: 0.2s; font-family: 'Syncopate', sans-serif; font-size: 0.8rem;
+        }
+        .sidebar-item:hover, .sidebar-item.active { background: rgba(255,255,255,0.05); color: #fff; border-left: 3px solid var(--accent); }
+        .sidebar-item i { width: 20px; text-align: center; }
+
+        /* --- MAIN CONTENT AREA --- */
+        .app-container { margin-top: 80px; padding: 20px; transition: 0.3s; flex: 1; }
+
+        /* Controls */
+        .controls-area {
+            display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; position: relative; z-index: 2; flex-wrap: wrap;
+        }
+        .search-wrapper { position: relative; width: 100%; max-width: 500px; }
+        .search-input {
+            width: 100%; background: rgba(255,255,255,0.03); border: var(--border); 
+            padding: 14px 24px; border-radius: 12px; color: #fff; padding-left: 55px; 
+            font-family: 'Inter', sans-serif; font-size: 0.95rem;
+            transition: all 0.4s var(--ease);
+        }
+        .search-input:focus { border-color: var(--accent); background: rgba(255,255,255,0.08); }
+        .fa-search { position: absolute; left: 24px; top: 50%; transform: translateY(-50%); color: #666; }
+
+        .sort-select {
+            padding: 0 20px; background: rgba(255,255,255,0.03); border: var(--border);
+            border-radius: 12px; color: #fff; font-family: 'Syncopate', sans-serif; font-size: 0.75rem;
+            cursor: pointer; outline: none; height: 48px;
+        }
+        .sort-select:hover { border-color: var(--accent); }
+
+        .back-home-btn {
+            display: none; align-items: center; gap: 8px; padding: 0 20px; height: 48px;
+            background: rgba(255,255,255,0.1); border: var(--border); border-radius: 12px;
+            cursor: pointer; color: #fff; font-family: 'Syncopate', sans-serif; font-size: 0.75rem;
+            transition: 0.3s;
+        }
+        .back-home-btn:hover { background: rgba(255,255,255,0.2); border-color: var(--accent); color: var(--accent); }
+
+        /* Grid */
+        .grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 25px; padding: 0 5%; position: relative; z-index: 2;
+            padding-bottom: 40px;
+        }
+        
+        /* Card Styles */
+        .card {
+            background: var(--bg-panel); border-radius: 12px; overflow: hidden;
+            border: var(--border); cursor: pointer; height: 360px;
+            display: flex; flex-direction: column; position: relative;
+            transition: transform 0.4s var(--ease), border-color 0.4s ease;
+        }
+        .card:hover { transform: translateY(-8px); border-color: var(--accent); }
+        .img-wrapper { width: 100%; height: 260px; overflow: hidden; position: relative; background: #111; }
+        .card-img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: 0.5s; }
+        .card-img.loaded { opacity: 1; }
+        
+        /* Card Badges */
+        .card-badge {
+            position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.8);
+            padding: 4px 8px; border-radius: 4px; font-size: 0.65rem; font-family: 'Syncopate', sans-serif;
+            color: #fff; border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(4px);
+        }
+        .card-status {
+            position: absolute; top: 10px; left: 10px; width: 8px; height: 8px; border-radius: 50%;
+        }
+        .status-ongoing { background: #00ff88; box-shadow: 0 0 10px #00ff88; }
+        .status-completed { background: #00f2ff; box-shadow: 0 0 10px #00f2ff; }
+
+        /* Insight Skill Feature */
+        .card-insight {
+            display: none; position: absolute; bottom: 0; left: 0; width: 100%; 
+            background: rgba(0,0,0,0.9); color: var(--accent); font-size: 0.7rem;
+            padding: 5px; text-align: center; font-family: 'Syncopate', sans-serif;
+            border-top: 1px solid var(--accent);
+        }
+        .card:hover .card-insight.active { display: block; animation: slideUp 0.3s forwards; }
+
+        .card-info { padding: 15px; flex-grow: 1; display: flex; flex-direction: column; justify-content: center; }
+        .card-title { font-size: 0.9rem; font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-bottom: 5px; }
+        .card-sub { font-size: 0.75rem; color: #666; display: flex; justify-content: space-between; }
+
+        /* Load More */
+        .load-more-container { text-align: center; margin: 20px 0 60px 0; }
+        .load-more-btn {
+            background: transparent; border: 1px solid var(--accent); color: var(--accent);
+            padding: 12px 30px; border-radius: 30px; font-family: 'Syncopate', sans-serif; font-size: 0.8rem;
+            cursor: pointer; transition: 0.3s;
+        }
+        .load-more-btn:hover { background: var(--accent); color: #000; box-shadow: 0 0 20px var(--accent); }
+
+        /* --- FOOTER --- */
+        .footer {
+            background: #0a0a0a; border-top: var(--border); padding: 40px 5%; margin-top: auto;
+            position: relative; z-index: 2;
+        }
+        .footer-content {
+            display: flex; flex-wrap: wrap; justify-content: space-between; gap: 30px; max-width: 1200px; margin: 0 auto;
+        }
+        .footer-col h4 { font-family: 'Syncopate', sans-serif; margin-bottom: 15px; color: #fff; font-size: 0.9rem; }
+        .footer-col a { display: block; color: #666; text-decoration: none; margin-bottom: 8px; font-size: 0.85rem; transition: 0.3s; }
+        .footer-col a:hover { color: var(--accent); }
+        .footer-bottom { 
+            text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #222; 
+            color: #444; font-size: 0.75rem; 
+        }
+
+        /* --- STREAM ROOM / MANGA READER --- */
+        #streamView {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 2000; display: none; flex-direction: column;
+        }
+        .stream-header {
+            padding: 15px 25px; display: flex; justify-content: space-between; align-items: center;
+            background: rgba(10,10,10,0.9); border-bottom: 1px solid #333; z-index: 2001;
+        }
+        .stream-main {
+            flex-grow: 1; display: flex; flex-direction: column; position: relative; overflow: hidden;
+        }
+        
+        /* Video Player */
+        .stream-viewport {
+            flex-grow: 1; background: #000; position: relative; display: flex; justify-content: center; align-items: center; width: 100%;
+        }
+        iframe { width: 100%; height: 100%; border: none; }
+        
+        /* Manga Reader */
+        .reader-viewport {
+            flex-grow: 1; background: #111; overflow-y: auto; text-align: center; padding: 20px 0; display: block; scroll-behavior: smooth;
+        }
+        .manga-page {
+            max-width: 900px; width: 100%; height: auto; display: block; margin: 0 auto 10px auto; 
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+        }
+        
+        .close-stream {
+            color: #fff; cursor: pointer; padding: 8px 15px; border: 1px solid #333; border-radius: 4px;
+            font-family: 'Syncopate', sans-serif; font-size: 0.8rem; transition: 0.3s;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .close-stream:hover { border-color: var(--accent); color: var(--accent); }
+
+        /* Reader Navigation & Comments */
+        .reader-nav-controls {
+            display: flex; justify-content: space-between; max-width: 900px; margin: 20px auto; padding: 0 10px;
+        }
+        .nav-chapter-btn {
+            background: #222; border: 1px solid #333; color: #fff; padding: 10px 20px;
+            cursor: pointer; font-family: 'Syncopate', sans-serif; font-size: 0.8rem; transition: 0.3s;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .nav-chapter-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+        .nav-chapter-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .comment-section {
+            max-width: 900px; margin: 60px auto; padding: 20px; border-top: 1px solid #333; text-align: left;
+        }
+        .comment-header { font-family: 'Syncopate'; font-size: 1.1rem; margin-bottom: 20px; color: #fff; }
+        .comment-input-wrap { display: flex; flex-direction: column; gap: 10px; margin-bottom: 30px; }
+        .comment-textarea {
+            background: rgba(255,255,255,0.05); border: 1px solid #333; color: #fff; padding: 15px;
+            font-family: 'Inter', sans-serif; border-radius: 6px; resize: vertical; min-height: 80px;
+        }
+        .comment-textarea:focus { border-color: var(--accent); }
+        .comment-actions { display: flex; justify-content: flex-end; gap: 10px; }
+        
+        .gif-btn {
+            background: #222; border: 1px solid #333; color: #aaa; padding: 8px 15px; cursor: pointer;
+            font-family: 'Syncopate'; font-size: 0.7rem; transition: 0.2s;
+        }
+        .gif-btn:hover { color: #fff; border-color: #fff; }
+        .post-btn {
+            background: var(--accent); color: #000; border: none; padding: 8px 25px; cursor: pointer;
+            font-family: 'Syncopate'; font-size: 0.8rem; font-weight: bold;
+        }
+
+        .comment-list { display: flex; flex-direction: column; gap: 15px; }
+        .comment-bubble {
+            background: rgba(255,255,255,0.03); padding: 15px; border-radius: 8px; border: 1px solid transparent;
+        }
+        .comment-bubble:hover { border-color: #333; }
+        .comment-user { color: var(--live-color); font-size: 0.75rem; font-family: 'Syncopate'; margin-bottom: 6px; }
+        .comment-body { color: #ddd; font-size: 0.9rem; line-height: 1.5; white-space: pre-wrap; }
+        .comment-gif-img { max-width: 200px; border-radius: 4px; margin-top: 10px; display: block; }
+        .comment-time { float: right; color: #555; font-size: 0.7rem; }
+
+        /* --- DETAILS MODAL --- */
+        #detailModal .modal-box { 
+            max-width: 1000px; display: grid; grid-template-columns: 300px 1fr; gap: 30px; 
+            overflow: hidden; height: 85vh; padding: 30px;
+        }
+        .poster-lg { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .detail-right { display: flex; flex-direction: column; overflow: hidden; }
+        .detail-meta { color: var(--accent); font-weight: 600; margin-bottom: 20px; font-family: 'Syncopate', sans-serif; font-size: 0.8rem; }
+        .detail-tabs { display: flex; gap: 20px; margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        .detail-tab { cursor: pointer; color: #666; font-size: 0.9rem; transition: 0.3s; padding-bottom: 5px; }
+        .detail-tab.active { color: #fff; border-bottom: 2px solid var(--accent); }
+        
+        .detail-content { overflow-y: auto; padding-right: 10px; flex-grow: 1; }
+        
+        /* Episode List Styles */
+        .episode-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+        .episode-item {
+            padding: 12px; background: rgba(255,255,255,0.03); border-radius: 6px;
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; transition: 0.2s; border: 1px solid transparent;
+        }
+        .episode-item:hover { background: rgba(255,255,255,0.08); border-color: var(--accent); }
+        .ep-num { font-weight: bold; color: var(--accent); width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ep-title { color: #ddd; font-size: 0.9rem; flex-grow: 1; }
+        .ep-play { color: #666; }
+        .episode-item:hover .ep-play { color: #fff; }
+
+        @media(max-width: 800px) {
+            #detailModal .modal-box { grid-template-columns: 1fr; height: 90vh; overflow-y: auto; display: block; }
+            .poster-lg { height: 250px; margin-bottom: 20px; }
+            .detail-right { height: auto; overflow: visible; }
+        }
+
+        /* --- SETTINGS & LOGIN & SKILLS --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);
+            z-index: 1000; display: none; justify-content: center; align-items: center;
+        }
+        .modal-box.sm { width: 90%; max-width: 450px; padding: 30px; border-radius: 12px; position: relative; background: #111; border: var(--border); }
+        .modal-header { font-family: 'Syncopate', sans-serif; font-size: 1.2rem; margin-bottom: 25px; color: #fff; }
+        
+        .form-group { margin-bottom: 20px; }
+        .form-label { display: block; color: #888; margin-bottom: 8px; font-size: 0.8rem; }
+        .form-select, .form-input {
+            width: 100%; background: #050505; border: 1px solid #333; padding: 12px; color: #fff;
+            border-radius: 6px; font-family: 'Inter', sans-serif;
+        }
+        
+        .toggle-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .toggle-switch {
+            width: 50px; height: 26px; background: #333; border-radius: 20px; position: relative; cursor: pointer; transition: 0.3s;
+        }
+        .toggle-switch::after {
+            content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px;
+            background: #fff; border-radius: 50%; transition: 0.3s;
+        }
+        .toggle-switch.active { background: var(--accent); }
+        .toggle-switch.active::after { left: 27px; }
+
+        .login-btn {
+            width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 6px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; font-size: 0.9rem;
+            border: none; transition: 0.2s;
+        }
+        .secondary-btn {
+            background: transparent; border: 1px solid #333; color: #aaa;
+            padding: 12px; border-radius: 6px; cursor: pointer; font-weight: 600;
+            font-size: 0.8rem; transition: 0.3s; width: 100%; margin-top: 10px;
+            font-family: 'Syncopate', sans-serif; display: flex; justify-content: center; align-items: center; gap: 8px;
+        }
+        .secondary-btn:hover { border-color: #fff; color: #fff; }
+        .btn-google { background: #fff; color: #333; }
+        .btn-twitter { background: #1DA1F2; color: #fff; }
+        .btn-phone { background: #333; color: #fff; border: 1px solid #555; }
+        .btn-phone:hover { border-color: #fff; }
+
+        .admin-login-link {
+            text-align: center; margin-top: 15px; font-size: 0.7rem; color: #444; cursor: pointer; text-decoration: underline;
+        }
+        .admin-login-link:hover { color: var(--admin-color); }
+
+        /* Skill UI */
+        .skill-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 10px; background: rgba(255,255,255,0.02); border-radius: 8px; }
+        .skill-info strong { display: block; color: #fff; font-family: 'Syncopate', sans-serif; font-size: 0.8rem; margin-bottom: 4px; }
+        .skill-info span { color: #666; font-size: 0.7rem; }
+        .skill-ctrl { display: flex; align-items: center; gap: 10px; }
+        .skill-val { font-family: 'Syncopate', sans-serif; color: var(--accent); width: 30px; text-align: center; }
+        .skill-add { width: 30px; height: 30px; background: #222; border: 1px solid #333; color: #fff; border-radius: 4px; cursor: pointer; transition: 0.2s; }
+        .skill-add:hover { border-color: var(--accent); color: var(--accent); }
+        .sp-display { text-align: center; margin-bottom: 20px; font-family: 'Syncopate', sans-serif; color: var(--accent); font-size: 1.1rem; border: 1px solid var(--accent); padding: 10px; border-radius: 8px; }
+
+        /* --- BROWSE/CATEGORIES VIEW --- */
+        #browseView { display: none; padding: 0 5%; }
+        .genre-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; }
+        .genre-card {
+            background: rgba(255,255,255,0.05); padding: 20px; text-align: center; border-radius: 8px;
+            border: 1px solid transparent; cursor: pointer; transition: 0.3s; font-family: 'Syncopate', sans-serif; font-size: 0.8rem;
+        }
+        .genre-card:hover { border-color: var(--accent); background: rgba(255,255,255,0.1); color: var(--accent); }
+
+        /* --- TOAST NOTIFICATION --- */
+        #toast-container {
+            position: fixed; bottom: 30px; right: 30px; z-index: 2000;
+            display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+        }
+        .toast {
+            background: rgba(10, 10, 10, 0.95); border: var(--border); border-left: 4px solid var(--accent);
+            padding: 15px 25px; border-radius: 4px; color: #fff; font-size: 0.9rem;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5); backdrop-filter: blur(10px);
+            transform: translateX(100px); opacity: 0; transition: 0.4s var(--ease);
+            font-family: 'Syncopate', sans-serif; font-size: 0.7rem; letter-spacing: 1px;
+            pointer-events: auto; min-width: 250px;
+        }
+        .toast.show { transform: translateX(0); opacity: 1; }
+        .toast.system { border-left-color: #ff3333; background: rgba(30,5,5,0.95); }
+        .toast.levelup { border-left-color: var(--absolute-color); background: rgba(20,20,5,0.95); }
+        .toast.admin { border-left-color: var(--admin-color); background: rgba(20,5,5,0.95); }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes slideUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="webgl-container"></div>
+
+    <div class="navbar">
+        <div class="nav-left">
+            <i class="fas fa-bars hamburger" onclick="toggleSidebar()"></i>
+            <div class="logo" onclick="goHome()">ZYNTROPIC</div>
+            <div class="live-toggle" id="liveToggle" onclick="toggleLiveFeed()">
+                <div class="live-dot"></div> LIVE FEED
+            </div>
+        </div>
+        <div class="nav-right">
+            <div class="skills-btn" onclick="openSkills()"><i class="fas fa-microchip"></i> SKILLS</div>
+            <div class="evolution-badge" id="rankBadge">DORMANT ENTITY</div>
+            <div class="user-indicator" onclick="openLogin()">
+                <i class="fas fa-user-circle"></i> <span id="userName">Login</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-item active" onclick="switchView('home')"><i class="fas fa-home"></i> LIBRARY</div>
+        <div class="sidebar-item" onclick="switchView('browse')"><i class="fas fa-th-large"></i> BROWSE</div>
+        <div class="sidebar-item" onclick="openSkills()"><i class="fas fa-dna"></i> EVOLUTION</div>
+        <div class="sidebar-item" onclick="openSettings()"><i class="fas fa-sliders-h"></i> SETTINGS</div>
+        <div class="sidebar-item" id="adminPanelLink" style="display:none; color:var(--admin-color);" onclick="alert('Admin Panel: System Stable.')"><i class="fas fa-shield-alt"></i> ADMIN PANEL</div>
+        <div class="sidebar-item" style="margin-top:auto; color:var(--accent);" onclick="openLogin()"><i class="fas fa-sign-in-alt"></i> ACCOUNT</div>
+    </div>
+
+    <div class="app-container">
+        
+        <div id="homeView">
+            <div class="controls-area">
+                <div class="search-wrapper">
+                    <input type="text" class="search-input" id="searchInput" placeholder="Search the MangaDex Archives...">
+                    <i class="fas fa-search"></i>
+                </div>
+                
+                <select class="sort-select" id="sortSelect" onchange="changeSort()">
+                    <option value="popularity">MOST FOLLOWED</option>
+                    <option value="latest">LATEST UPDATE</option>
+                    <option value="title">ALPHABETICAL</option>
+                </select>
+
+                <div class="back-home-btn" id="clearSearchBtn" onclick="clearSearch()">
+                    <i class="fas fa-times"></i> CLEAR
+                </div>
+            </div>
+
+            <div class="grid" id="contentGrid">
+                <!-- Content injected here -->
+            </div>
+            
+            <div class="load-more-container">
+                <button class="load-more-btn" onclick="loadMore()">LOAD MORE DATA</button>
+            </div>
+        </div>
+
+        <div id="browseView">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+                <h2 style="font-family:'Syncopate', sans-serif;">CATEGORIES</h2>
+                <div class="secondary-btn" style="width:auto; margin:0;" onclick="switchView('home')">
+                    <i class="fas fa-arrow-left"></i> BACK
+                </div>
+            </div>
+            <div class="genre-grid" id="genreGrid">
+                <!-- Genres injected here -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- FOOTER -->
+    <div class="footer">
+        <div class="footer-content">
+            <div class="footer-col">
+                <div class="logo" style="margin-bottom:15px;">ZYNTROPIC</div>
+                <p style="color:#666; font-size:0.8rem; line-height:1.6; max-width:300px;">
+                    Enterprise-grade MangaDex Interface. Integrated with Neural Skill Matrix.
+                </p>
+            </div>
+            <div class="footer-col">
+                <h4>PLATFORM</h4>
+                <a href="#" onclick="switchView('home')">Library</a>
+                <a href="#" onclick="switchView('browse')">Categories</a>
+                <a href="#" onclick="openSkills()">Skills</a>
+            </div>
+            <div class="footer-col">
+                <h4>COMMUNITY</h4>
+                <a href="#">Discord Server</a>
+                <a href="#">Twitter / X</a>
+                <a href="#">GitHub</a>
+            </div>
+            <div class="footer-col">
+                <h4>LEGAL</h4>
+                <a href="#">Terms of Service</a>
+                <a href="#">Privacy Policy</a>
+                <a href="#">DMCA</a>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            &copy; 2024 ZYNTROPIC SYSTEMS. DATA PROVIDED BY MANGADEX.
+        </div>
+    </div>
+
+    <!-- STREAM ROOM / READER -->
+    <div id="streamView">
+        <div class="stream-header">
+            <div class="logo">READER <span style="color:var(--accent); font-size:0.7em;">// <span id="streamTitle">LIVE</span></span></div>
+            <div class="close-stream" onclick="closeStream()">
+                <i class="fas fa-arrow-left"></i> EXIT
+            </div>
+        </div>
+        <div class="stream-main">
+            <!-- Video Player (Hidden for Manga Only) -->
+            <div id="videoContainer" class="stream-viewport" style="display:none;">
+                <iframe id="streamFrame" src="" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>
+            </div>
+            
+            <!-- Manga Reader -->
+            <div id="readerContainer" class="reader-viewport">
+                
+                <!-- Nav Top -->
+                <div class="reader-nav-controls" style="margin-bottom: 40px;">
+                    <button class="nav-chapter-btn" id="btnPrevChapTop" onclick="navigateChapter(-1)"><i class="fas fa-chevron-left"></i> PREV</button>
+                    <button class="nav-chapter-btn" id="btnNextChapTop" onclick="navigateChapter(1)">NEXT <i class="fas fa-chevron-right"></i></button>
+                </div>
+
+                <div id="readerPages">
+                    <!-- Pages injected here -->
+                </div>
+
+                <!-- Nav Bottom -->
+                <div class="reader-nav-controls" style="margin-top: 40px;">
+                    <button class="nav-chapter-btn" id="btnPrevChapBot" onclick="navigateChapter(-1)"><i class="fas fa-chevron-left"></i> PREV CHAPTER</button>
+                    <button class="nav-chapter-btn" id="btnNextChapBot" onclick="navigateChapter(1)">NEXT CHAPTER <i class="fas fa-chevron-right"></i></button>
+                </div>
+
+                <!-- Comment Section -->
+                <div class="comment-section">
+                    <div class="comment-header"><i class="far fa-comments"></i> COMMUNITY FREQUENCY</div>
+                    <div class="comment-input-wrap">
+                        <textarea class="comment-textarea" id="commentInput" placeholder="Transmitting thought to the network..."></textarea>
+                        <div class="comment-actions">
+                            <button class="gif-btn" onclick="addGifToComment()"><i class="fas fa-film"></i> UPLOAD GIF</button>
+                            <button class="post-btn" onclick="postComment()">POST</button>
+                        </div>
+                    </div>
+                    <div class="comment-list" id="commentList">
+                        <!-- Comments injected here -->
+                    </div>
+                </div>
+
+            </div>
+            
+            <!-- Source List -->
+            <div class="server-bar" id="sourceList">
+                <span class="server-label">SOURCES:</span>
+                <!-- Sources injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div class="modal-overlay" id="loginModal">
+        <div class="modal-box sm">
+            <i class="fas fa-times" style="position:absolute; right:20px; top:20px; cursor:pointer;" onclick="closeModals()"></i>
+            
+            <!-- Standard Login -->
+            <div id="standardLoginView">
+                <div class="modal-header">ACCOUNT ACCESS</div>
+                <button class="login-btn btn-google" onclick="mockLogin('Google User')"><i class="fab fa-google"></i> Continue with Google</button>
+                <button class="login-btn btn-twitter" onclick="mockLogin('Twitter User')"><i class="fab fa-twitter"></i> Continue with X</button>
+                <button class="login-btn btn-phone" onclick="mockLogin('Mobile User')"><i class="fas fa-phone"></i> Use Phone Number</button>
+                <div style="text-align:center; font-size:0.8rem; color:#666; margin-top:20px;">By logging in, you agree to our Terms of Service within the Abyss.</div>
+                <div class="admin-login-link" onclick="toggleAdminLogin(true)">SYSTEM ADMIN</div>
+            </div>
+
+            <!-- Admin Login -->
+            <div id="adminLoginView" style="display:none;">
+                <div class="modal-header" style="color:var(--admin-color);">SYSTEM OVERRIDE</div>
+                <div class="form-group">
+                    <label class="form-label">IDENTITY</label>
+                    <input type="email" id="adminEmail" class="form-input" placeholder="admin@zyntropic.net">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">KEY</label>
+                    <input type="password" id="adminPass" class="form-input" placeholder="••••••••">
+                </div>
+                <button class="login-btn" style="background:var(--admin-color); color:#fff; border:none;" onclick="processAdminLogin()">AUTHENTICATE</button>
+                <div class="admin-login-link" onclick="toggleAdminLogin(false)">RETURN TO STANDARD ACCESS</div>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal-box sm">
+            <i class="fas fa-times" style="position:absolute; right:20px; top:20px; cursor:pointer;" onclick="closeModals()"></i>
+            <div class="modal-header">SYSTEM SETTINGS</div>
+            <div class="form-group">
+                <label class="form-label">REGION</label>
+                <select class="form-select" id="regionSelect">
+                    <option value="global">Global (International)</option>
+                    <option value="jp">Japan (JP)</option>
+                    <option value="us">North America (NA)</option>
+                    <option value="eu">Europe (EU)</option>
+                </select>
+            </div>
+            <div class="toggle-row">
+                <span>Safe Search (SFW)</span>
+                <div class="toggle-switch active" id="sfwToggle" onclick="toggleSwitch(this, 'sfw')"></div>
+            </div>
+            <div class="toggle-row">
+                <span>Age Restriction (18+)</span>
+                <div class="toggle-switch" id="nsfwToggle" onclick="toggleSwitch(this, 'nsfw')"></div>
+            </div>
+            <p style="font-size:0.75rem; color:#666; margin-top:10px;">*Disabling Age Restriction will allow Ecchi/Mature content to appear in search results. Proceed with caution.</p>
+            <button class="login-btn btn-phone" style="margin-top:20px; border-color:var(--accent); color:var(--accent);" onclick="saveSettings()">SAVE CONFIGURATION</button>
+        </div>
+    </div>
+
+    <!-- SKILLS MODAL -->
+    <div class="modal-overlay" id="skillsModal">
+        <div class="modal-box sm">
+            <i class="fas fa-times" style="position:absolute; right:20px; top:20px; cursor:pointer;" onclick="closeModals()"></i>
+            <div class="modal-header">NEURAL SKILL MATRIX</div>
+            <div class="sp-display">AVAILABLE SP: <span id="spCount">0</span></div>
+            
+            <div class="skill-row">
+                <div class="skill-info">
+                    <strong>PROCESSING</strong>
+                    <span>Enhances loading speed visualization.</span>
+                </div>
+                <div class="skill-ctrl">
+                    <button class="skill-add" onclick="distributeSkill('processing')">+</button>
+                    <span class="skill-val" id="val-processing">0</span>
+                </div>
+            </div>
+
+            <div class="skill-row">
+                <div class="skill-info">
+                    <strong>INSIGHT</strong>
+                    <span>Reveals hidden metadata on cards.</span>
+                </div>
+                <div class="skill-ctrl">
+                    <button class="skill-add" onclick="distributeSkill('insight')">+</button>
+                    <span class="skill-val" id="val-insight">0</span>
+                </div>
+            </div>
+
+            <div class="skill-row">
+                <div class="skill-info">
+                    <strong>LUCK</strong>
+                    <span>Chance to find Rare entries (Gold).</span>
+                </div>
+                <div class="skill-ctrl">
+                    <button class="skill-add" onclick="distributeSkill('luck')">+</button>
+                    <span class="skill-val" id="val-luck">0</span>
+                </div>
+            </div>
+            
+            <p style="font-size:0.7rem; color:#666; text-align:center; margin-top:20px;">
+                Earn SP by exploring the archives and reading chapters.
+            </p>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal-box">
+            <i class="fas fa-times" style="position:absolute; right:20px; top:20px; cursor:pointer; z-index:10; background:rgba(0,0,0,0.5); width:30px; height:30px; border-radius:50%; display:flex; justify-content:center; align-items:center;" onclick="closeModals()"></i>
+            <div class="detail-left">
+                <img src="" class="poster-lg" id="d-poster" onerror="this.style.display='none'">
+            </div>
+            <div class="detail-right">
+                <h2 style="font-family:'Syncopate', sans-serif; margin-bottom:10px; line-height:1.2;" id="d-title"></h2>
+                <div class="detail-meta" id="d-meta"></div>
+                <div class="detail-tabs">
+                    <div class="detail-tab active" id="tabOverview" onclick="switchDetailTab('overview')">OVERVIEW</div>
+                    <div class="detail-tab" id="tabList" onclick="switchDetailTab('list')">CHAPTERS</div>
+                </div>
+                <div class="detail-content" id="d-content-overview">
+                    <p style="line-height:1.6; color:#aaa; font-size:0.95rem;" id="d-desc"></p>
+                    <button class="secondary-btn" onclick="closeModals()"><i class="fas fa-undo"></i> RETURN</button>
+                </div>
+                <div class="detail-content" id="d-content-list" style="display:none;">
+                    <div id="d-list-container" class="episode-list">
+                        <!-- Episodes/Chapters injected here -->
+                        <div style="color:#666; text-align:center; margin-top:20px;">LOADING ARCHIVES...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        // --- CONFIG ---
+        const MD_API = 'https://api.mangadex.org';
+        const MD_UPLOADS = 'https://uploads.mangadex.org';
+
+        // --- MOCK DATA FOR OFFLINE PROTOCOL ---
+        const MOCK_MANGA = [
+            { id: "a77742b1-befd-49a4-bff5-1ad4e6b0ef7b", attributes: { title: { en: "Chainsaw Man" }, description: { en: "Denji has a simple dream—to live a happy and peaceful life, spending time with a girl he likes." }, status: "ongoing" }, relationships: [{ type: 'cover_art', attributes: { fileName: "d49486c0-934c-42df-a400-619f50e90956.jpg" } }] },
+            { id: "b5b21ca1-bba5-4b9a-8cd1-6248f731633b", attributes: { title: { en: "Blame!" }, description: { en: "Killy is a man of few words. He wanders, seemingly endlessly, through a lonely, gargantuan labyrinth..." }, status: "completed" }, relationships: [{ type: 'cover_art', attributes: { fileName: "986e1e9c-5a63-4888-a735-3a334d70034c.jpg" } }] },
+            { id: "801513ba-a712-498c-8f57-cae55b38cc92", attributes: { title: { en: "Berserk" }, description: { en: "Guts, known as the Black Swordsman, seeks sanctuary from the demonic forces..." }, status: "ongoing" }, relationships: [{ type: 'cover_art', attributes: { fileName: "2a61abcb-8e6e-44df-b732-e300f398e0bc.jpg" } }] },
+            { id: "d8f9afe2-80da-404c-816b-f3f9aa755f22", attributes: { title: { en: "Dandadan" }, description: { en: "Takakura loves the occult but doesn't believe in ghosts. Ayase loves ghosts but doesn't believe in aliens." }, status: "ongoing" }, relationships: [{ type: 'cover_art', attributes: { fileName: "e57c6691-10d9-43c2-8411-9a7029377469.jpg" } }] },
+            { id: "32d76d19-8a05-4db0-9fc2-e0b0648fe9d0", attributes: { title: { en: "Solo Leveling" }, description: { en: "10 years ago, after the Gate that connected the real world with the monster world opened..." }, status: "completed" }, relationships: [{ type: 'cover_art', attributes: { fileName: "8a01d846-2d6f-4314-9980-d9d83df23576.jpg" } }] }
+        ];
+
+        // --- EVOLUTION SYSTEM CLASS ---
+        class EvolutionSystem {
+            constructor() {
+                // Rank thresholds are now based on LEVELS, not XP directly.
+                // Max Level 1000 = Absolute Being
+                this.ranks = [
+                    { name: "DORMANT ENTITY", threshold: 1 },    // Lvl 1+
+                    { name: "AWAKENED MIND", threshold: 100 },   // Lvl 100+
+                    { name: "HIGHER BEING", threshold: 500 },    // Lvl 500+
+                    { name: "ABSOLUTE BEING", threshold: 1000 }  // Lvl 1000+
+                ];
+                
+                this.currentXP = parseInt(localStorage.getItem('zyntropic_xp') || 0);
+                this.sp = parseInt(localStorage.getItem('zyntropic_sp') || 0);
+                this.skills = JSON.parse(localStorage.getItem('zyntropic_skills') || '{"processing":0,"insight":0,"luck":0}');
+                
+                // Calculate current level on init
+                this.level = this.calculateLevel(this.currentXP);
+                
+                this.updateUI();
+            }
+
+            calculateLevel(xp) {
+                // Formula: Level = Math.floor(XP / 100) + 1
+                const lvl = Math.floor(xp / 100) + 1;
+                return lvl > 1000 ? 1000 : lvl;
+            }
+
+            gainXP(amount) {
+                // Insight Skill increases XP gain by 10% per point
+                const xpMultiplier = 1 + (this.skills.insight * 0.1);
+                const adjustedAmount = Math.floor(amount * xpMultiplier);
+
+                const oldLevel = this.level;
+                this.currentXP += adjustedAmount;
+                this.level = this.calculateLevel(this.currentXP);
+
+                // Level Up Logic
+                if (this.level > oldLevel) {
+                    const levelsGained = this.level - oldLevel;
+                    this.sp += levelsGained; 
+                    
+                    if (this.level % 100 === 0) {
+                         this.sp += 5; // Bonus 5 SP
+                         showToast("MILESTONE: +5 BONUS SP", "levelup");
+                    }
+                    
+                    showToast(`LEVEL UP! LVL ${this.level}`, "levelup");
+                }
+
+                localStorage.setItem('zyntropic_xp', this.currentXP);
+                localStorage.setItem('zyntropic_sp', this.sp);
+                
+                this.updateUI();
+            }
+            
+            forceAdminLevel() {
+                // Admin Override
+                this.currentXP = 9999900; // Force Level 1000+
+                this.level = 1000;
+                this.sp = 9999;
+                this.skills = { processing: 100, insight: 100, luck: 100 };
+                
+                localStorage.setItem('zyntropic_xp', this.currentXP);
+                localStorage.setItem('zyntropic_sp', this.sp);
+                localStorage.setItem('zyntropic_skills', JSON.stringify(this.skills));
+                this.updateUI();
+            }
+
+            getCurrentRank() {
+                // Find highest matching rank
+                return this.ranks.slice().reverse().find(r => this.level >= r.threshold) || this.ranks[0];
+            }
+
+            updateUI() {
+                const rank = this.getCurrentRank();
+                const badge = document.getElementById('rankBadge');
+                if(badge) {
+                    badge.innerText = `LVL ${this.level} | ${rank.name}`;
+                    badge.style.borderColor = rank.name === "ABSOLUTE BEING" ? "var(--absolute-color)" : (rank.name === "HIGHER BEING" ? "var(--live-color)" : "#333");
+                    badge.style.color = rank.name === "ABSOLUTE BEING" ? "var(--absolute-color)" : (rank.name === "HIGHER BEING" ? "var(--live-color)" : "#888");
+                }
+
+                // Update Skills Modal
+                document.getElementById('spCount').innerText = this.sp;
+                document.getElementById('val-processing').innerText = this.skills.processing;
+                document.getElementById('val-insight').innerText = this.skills.insight;
+                document.getElementById('val-luck').innerText = this.skills.luck;
+
+                if (rank.name === "ABSOLUTE BEING") {
+                    document.body.classList.add('absolute-mode');
+                } else {
+                    document.body.classList.remove('absolute-mode');
+                }
+            }
+
+            distribute(skill) {
+                if(this.sp > 0) {
+                    this.sp--;
+                    this.skills[skill]++;
+                    localStorage.setItem('zyntropic_sp', this.sp);
+                    localStorage.setItem('zyntropic_skills', JSON.stringify(this.skills));
+                    this.updateUI();
+                    showToast(`${skill.toUpperCase()} UPGRADED`);
+                } else {
+                    showToast("INSUFFICIENT SP");
+                }
+            }
+        }
+
+        // --- SYSTEM CORE (AI) CLASS ---
+        class SystemCore {
+            constructor() {
+                // Multi-Strategy Routing Table with Fallbacks
+                this.strategies = [
+                    { name: 'Direct', fn: (url) => url },
+                    { name: 'Proxy Alpha', fn: (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
+                    { name: 'Proxy Beta', fn: (url) => `https://corsproxy.io/?${encodeURIComponent(url)}` },
+                    { name: 'Proxy Gamma', fn: (url) => `https://thingproxy.freeboard.io/fetch/${url}` },
+                    { name: 'Proxy Delta', fn: (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}` }
+                ];
+            }
+
+            async fetchSafe(url, options = {}) {
+                let lastError;
+
+                for (let i = 0; i < this.strategies.length; i++) {
+                    const strategy = this.strategies[i];
+                    const targetUrl = strategy.fn(url.toString());
+
+                    try {
+                        const response = await fetch(targetUrl, options);
+
+                        if (response.status === 429) {
+                            console.warn(`[SYSTEM] Rate Limit on ${strategy.name}. Cooling down...`);
+                            await new Promise(r => setTimeout(r, 2000));
+                            i--; // Retry this strategy
+                            continue;
+                        }
+
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+
+                        return response;
+                    } catch (error) {
+                        lastError = error;
+                        // Continue to next strategy transparently
+                    }
+                }
+
+                console.error(`[SYSTEM]: Connection Fault (All routes failed). Last Error: ${lastError.message}`);
+                throw lastError;
+            }
+        }
+
+        // Initialize Systems
+        const sys = new SystemCore();
+        const evo = new EvolutionSystem();
+
+        let state = {
+            sfw: true,
+            user: null,
+            isAdmin: false,
+            region: 'global',
+            liveMode: false,
+            liveInterval: null,
+            currentItem: null,
+            page: 1,
+            sort: 'popularity',
+            query: '',
+            chapterList: [], // Store current chapter list
+            currentChapterId: null // Store currently reading chapter ID
+        };
+
+        window.onload = () => {
+            initThreeJS();
+            fetchContent();
+            renderGenres();
+            const savedUser = localStorage.getItem('zyntropic_user');
+            if(savedUser) { state.user = savedUser; document.getElementById('userName').innerText = savedUser; }
+        };
+
+        // --- NAVIGATION ---
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('active');
+            document.querySelector('.sidebar-overlay').style.display = document.getElementById('sidebar').classList.contains('active') ? 'block' : 'none';
+        }
+        function switchView(viewName) {
+            toggleSidebar();
+            document.getElementById('homeView').style.display = viewName === 'home' ? 'block' : 'none';
+            document.getElementById('browseView').style.display = viewName === 'browse' ? 'block' : 'none';
+            closeStream();
+        }
+        function goHome() { 
+            state.query = ''; 
+            document.getElementById('searchInput').value = '';
+            document.getElementById('clearSearchBtn').style.display = 'none';
+            switchView('home'); 
+            resetAndFetch();
+        }
+
+        function changeSort() {
+            state.sort = document.getElementById('sortSelect').value;
+            resetAndFetch();
+        }
+
+        function resetAndFetch() {
+            state.page = 1;
+            document.getElementById('contentGrid').innerHTML = '';
+            fetchContent();
+        }
+
+        function loadMore() {
+            state.page++;
+            fetchContent();
+            evo.gainXP(25); 
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            state.query = '';
+            resetAndFetch();
+        }
+
+        function openSkills() {
+            toggleSidebar();
+            document.getElementById('skillsModal').style.display = 'flex';
+        }
+
+        function distributeSkill(skill) {
+            evo.distribute(skill);
+        }
+
+        // --- DATA ENGINE ---
+        async function fetchContent() {
+            const grid = document.getElementById('contentGrid');
+            const query = document.getElementById('searchInput').value;
+            state.query = query;
+            document.getElementById('clearSearchBtn').style.display = query ? 'flex' : 'none';
+
+            if(state.page === 1) grid.innerHTML = '<div style="position:absolute; color:#666; font-family:Syncopate; font-size:0.8rem; width:100%; text-align:center;">ACCESSING ARCHIVES...</div>';
+
+            try {
+                // MANGADEX API
+                const url = new URL(`${MD_API}/manga`);
+                url.searchParams.append('limit', 24);
+                url.searchParams.append('offset', (state.page - 1) * 24);
+                url.searchParams.append('includes[]', 'cover_art');
+                url.searchParams.append('includes[]', 'author');
+                
+                // Prioritize English results
+                url.searchParams.append('availableTranslatedLanguage[]', 'en');
+                
+                // Standard Filtering
+                url.searchParams.append('contentRating[]', 'safe');
+                url.searchParams.append('contentRating[]', 'suggestive'); 
+                
+                if(!state.sfw) {
+                    url.searchParams.append('contentRating[]', 'erotica'); 
+                    url.searchParams.append('contentRating[]', 'pornographic');
+                }
+
+                if(query) {
+                    url.searchParams.append('title', query);
+                } else {
+                    if(state.sort === 'popularity') url.searchParams.append('order[followedCount]', 'desc');
+                    if(state.sort === 'latest') url.searchParams.append('order[latestUploadedChapter]', 'desc');
+                    if(state.sort === 'title') url.searchParams.append('order[title]', 'asc');
+                }
+
+                const req = await sys.fetchSafe(url);
+                const res = await req.json();
+                if(state.page === 1) grid.innerHTML = '';
+                
+                if (!res.data || res.data.length === 0) throw new Error("No data");
+                
+                renderGrid(res.data);
+            } catch (err) {
+                console.warn("API Error", err);
+                if(state.page === 1) {
+                    grid.innerHTML = '';
+                    // EMERGENCY PROTOCOL: Load Mock Data if API is totally unreachable
+                    renderGrid(MOCK_MANGA);
+                    showToast("NETWORK ERROR. LOCAL ARCHIVES ACCESSED.");
+                }
+            }
+        }
+
+        function renderGrid(data) {
+            const grid = document.getElementById('contentGrid');
+            const hasLuck = evo.skills.luck > 0;
+            const hasInsight = evo.skills.insight > 0;
+
+            data.forEach((item, i) => {
+                const id = item.id;
+                const titleObj = item.attributes?.title;
+                const title = titleObj?.en || titleObj?.['ja-ro'] || (titleObj ? Object.values(titleObj)[0] : "Unknown Title");
+                
+                const coverRel = item.relationships?.find(r => r.type === 'cover_art');
+                const fileName = coverRel?.attributes?.fileName;
+                const img = fileName ? `${MD_UPLOADS}/covers/${item.id}/${fileName}.256.jpg` : null;
+                
+                const descObj = item.attributes?.description;
+                const desc = descObj?.en || (descObj ? Object.values(descObj)[0] : "No synopsis available.");
+                const status = item.attributes?.status || "ongoing";
+
+                // Skill Effects
+                const isRare = hasLuck && Math.random() < (evo.skills.luck * 0.05); // 5% chance per luck point
+                const borderColor = isRare ? 'gold' : 'var(--border)';
+                const insightBlock = hasInsight ? `<div class="card-insight active">ID: ${id.substring(0,8)}...</div>` : '';
+
+                const card = document.createElement('div');
+                card.className = 'card';
+                if(isRare) card.style.borderColor = 'gold';
+                
+                card.innerHTML = `
+                    <div class="img-wrapper">
+                        ${img ? `<img src="${img}" class="card-img" onload="this.classList.add('loaded')" referrerpolicy="no-referrer">` : '<div style="width:100%; height:100%; background:#111; display:flex; align-items:center; justify-content:center; color:#333;">NO IMAGE</div>'}
+                        <div class="card-status status-${status}"></div>
+                        ${insightBlock}
+                    </div>
+                    <div class="card-info">
+                        <div class="card-title" style="${isRare ? 'color:gold' : ''}">${title}</div>
+                        <div class="card-sub">
+                            <span>${status.toUpperCase()}</span>
+                            <span style="color:var(--accent)">MANGA</span>
+                        </div>
+                    </div>
+                `;
+                
+                gsap.fromTo(card, {y:20, opacity:0}, {y:0, opacity:1, duration:0.4, delay:i*0.05});
+                card.onclick = () => {
+                    openDetails(id, title, img, desc, status);
+                    evo.gainXP(5);
+                };
+                grid.appendChild(card);
+            });
+        }
+
+        // --- DETAILS & READER ---
+        function openDetails(id, title, img, desc, status) {
+            state.currentItem = { id, title };
+            document.getElementById('d-title').innerText = title;
+            const poster = document.getElementById('d-poster');
+            if(img) { poster.src = img; poster.style.display = 'block'; poster.setAttribute('referrerpolicy', 'no-referrer'); } else { poster.style.display = 'none'; }
+            
+            document.getElementById('d-desc').innerText = desc;
+            document.getElementById('d-meta').innerText = `STATUS: ${status.toUpperCase()}`;
+            
+            switchDetailTab('overview');
+            document.getElementById('detailModal').style.display = 'flex';
+        }
+
+        function closeStream() {
+            document.getElementById('streamView').style.display = 'none';
+            document.getElementById('readerPages').innerHTML = ''; // Clear pages
+            document.getElementById('readerContainer').scrollTop = 0;
+        }
+
+        async function openReader(chapterId, title) {
+            state.currentChapterId = chapterId;
+            closeModals();
+            evo.gainXP(50); // Big XP for reading
+            document.getElementById('streamTitle').innerText = title;
+            document.getElementById('streamView').style.display = 'flex';
+            
+            const readerPages = document.getElementById('readerPages');
+            readerPages.innerHTML = '<div style="color:#666; margin-top:50px; text-align:center;">DECRYPTING PAGES...</div>';
+            
+            updateNavButtons(chapterId);
+            loadComments(chapterId); // Load comments for this chapter
+
+            try {
+                // Direct Fetch from MangaDex @Home
+                const req = await sys.fetchSafe(`${MD_API}/at-home/server/${chapterId}`);
+                const res = await req.json();
+                if(res.baseUrl && res.chapter) {
+                    readerPages.innerHTML = '';
+                    res.chapter.data.forEach(fn => {
+                        const img = document.createElement('img');
+                        img.src = `${res.baseUrl}/data/${res.chapter.hash}/${fn}`;
+                        img.className = 'manga-page';
+                        img.setAttribute('referrerpolicy', 'no-referrer'); 
+                        readerPages.appendChild(img);
+                    });
+                } else { readerPages.innerHTML = '<div style="margin-top:50px; color:var(--accent); text-align:center;">ERROR LOADING PAGES</div>'; }
+            } catch(e) { readerPages.innerHTML = '<div style="margin-top:50px; color:var(--accent); text-align:center;">CONNECTION FAILED</div>'; }
+        }
+
+        function updateNavButtons(currentId) {
+            const index = state.chapterList.findIndex(ch => ch.id === currentId);
+            
+            const prevBtns = [document.getElementById('btnPrevChapTop'), document.getElementById('btnPrevChapBot')];
+            const nextBtns = [document.getElementById('btnNextChapTop'), document.getElementById('btnNextChapBot')];
+
+            if (index > 0) {
+                // Has "Next" (newer/higher number)
+                nextBtns.forEach(b => { b.disabled = false; b.style.opacity = 1; });
+            } else {
+                nextBtns.forEach(b => { b.disabled = true; b.style.opacity = 0.3; });
+            }
+
+            if (index < state.chapterList.length - 1 && index !== -1) {
+                // Has "Prev" (older/lower number)
+                prevBtns.forEach(b => { b.disabled = false; b.style.opacity = 1; });
+            } else {
+                prevBtns.forEach(b => { b.disabled = true; b.style.opacity = 0.3; });
+            }
+        }
+
+        function navigateChapter(direction) {
+            // Direction 1 = Next (Higher Chapter Number, Lower Index in DESC list)
+            const currentIndex = state.chapterList.findIndex(ch => ch.id === state.currentChapterId);
+            if (currentIndex === -1) return;
+
+            const newIndex = currentIndex - direction; // Flip direction for DESC list
+
+            if (newIndex >= 0 && newIndex < state.chapterList.length) {
+                const targetChapter = state.chapterList[newIndex];
+                const chNum = targetChapter.attributes.chapter ? `CH ${targetChapter.attributes.chapter}` : 'Oneshot';
+                openReader(targetChapter.id, `${state.currentItem.title} - ${chNum}`);
+                // Scroll to top
+                document.getElementById('readerContainer').scrollTop = 0;
+            }
+        }
+
+        // --- COMMENTS SYSTEM ---
+        function loadComments(chapterId) {
+            const list = document.getElementById('commentList');
+            list.innerHTML = '';
+            
+            const stored = localStorage.getItem(`zyntropic_comments_${chapterId}`);
+            let comments = stored ? JSON.parse(stored) : [];
+            
+            if (comments.length === 0) {
+                list.innerHTML = '<div style="color:#666; font-size:0.8rem; text-align:center;">No signals found. Be the first to transmit.</div>';
+                return;
+            }
+
+            comments.forEach(c => {
+                const item = document.createElement('div');
+                item.className = 'comment-bubble';
+                item.innerHTML = `
+                    <div class="comment-user">${c.user} <span class="comment-time">${c.time}</span></div>
+                    <div class="comment-body">${c.text}</div>
+                    ${c.gif ? `<img src="${c.gif}" class="comment-gif-img" referrerpolicy="no-referrer">` : ''}
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function postComment() {
+            if (!state.currentChapterId) return;
+            
+            const input = document.getElementById('commentInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const newComment = {
+                user: state.user || "ANONYMOUS ENTITY",
+                text: text,
+                gif: null, // Basic text comment
+                time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+            };
+
+            saveAndRenderComment(newComment);
+            input.value = '';
+        }
+
+        function addGifToComment() {
+            // Simple prompt for now
+            const url = prompt("ENTER GIF URL (Direct Link):");
+            if (url) {
+                const newComment = {
+                    user: state.user || "ANONYMOUS ENTITY",
+                    text: "",
+                    gif: url,
+                    time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+                };
+                saveAndRenderComment(newComment);
+            }
+        }
+
+        function saveAndRenderComment(comment) {
+            const key = `zyntropic_comments_${state.currentChapterId}`;
+            const stored = localStorage.getItem(key);
+            let comments = stored ? JSON.parse(stored) : [];
+            
+            comments.push(comment);
+            localStorage.setItem(key, JSON.stringify(comments));
+            
+            loadComments(state.currentChapterId);
+            evo.gainXP(5); // XP for commenting
+        }
+
+        function switchDetailTab(tab) {
+            document.getElementById('tabOverview').classList.toggle('active', tab === 'overview');
+            document.getElementById('tabList').classList.toggle('active', tab === 'list');
+            document.getElementById('d-content-overview').style.display = tab === 'overview' ? 'block' : 'none';
+            document.getElementById('d-content-list').style.display = tab === 'list' ? 'block' : 'none';
+            if(tab === 'list') fetchChapters(state.currentItem.id);
+        }
+
+        async function fetchChapters(id) {
+            const container = document.getElementById('d-list-container');
+            container.innerHTML = '<div style="color:#666; text-align:center;">SCANNING...</div>';
+            try {
+                const url = `${MD_API}/manga/${id}/feed?limit=100&translatedLanguage[]=en&order[chapter]=desc`;
+                const req = await sys.fetchSafe(url);
+                const res = await req.json();
+                container.innerHTML = '';
+                if(res.data && res.data.length > 0) {
+                    // DEDUPLICATE CHAPTERS
+                    const uniqueChapters = new Set();
+                    const cleanList = [];
+                    res.data.forEach(ch => {
+                        const chNum = ch.attributes.chapter || 'oneshot';
+                        if(!uniqueChapters.has(chNum)) {
+                            uniqueChapters.add(chNum);
+                            cleanList.push(ch);
+                        }
+                    });
+                    
+                    state.chapterList = cleanList; // SAVE LIST FOR NAVIGATION
+
+                    cleanList.forEach(ch => {
+                        const el = document.createElement('div'); el.className = 'episode-item';
+                        const chNum = ch.attributes.chapter ? `CH ${ch.attributes.chapter}` : 'Oneshot';
+                        el.innerHTML = `<div class="ep-num">${chNum}</div><div class="ep-title">${ch.attributes.title || 'Untitled'}</div><i class="fas fa-book-open ep-play"></i>`;
+                        el.onclick = () => openReader(ch.id, `${state.currentItem.title} - ${chNum}`);
+                        container.appendChild(el);
+                    });
+                } else { container.innerHTML = '<div style="color:#666; text-align:center;">NO DATA</div>'; }
+            } catch(e) { container.innerHTML = '<div style="color:var(--accent); text-align:center;">ERROR</div>'; }
+        }
+
+        // --- GENRES ---
+        function renderGenres() {
+            const genres = ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Ecchi", "Horror", "Isekai", "Mecha", "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"];
+            const grid = document.getElementById('genreGrid');
+            genres.forEach(g => {
+                const div = document.createElement('div');
+                div.className = 'genre-card';
+                div.innerText = g;
+                div.onclick = () => { switchView('home'); document.getElementById('searchInput').value = g; state.page=1; fetchContent(); };
+                grid.appendChild(div);
+            });
+        }
+
+        // --- AUTH & MISC ---
+        function openLogin() { toggleSidebar(); document.getElementById('loginModal').style.display = 'flex'; toggleAdminLogin(false); }
+        function openSettings() { toggleSidebar(); document.getElementById('settingsModal').style.display = 'flex'; }
+        function closeModals() { document.querySelectorAll('.modal-overlay').forEach(m => m.style.display = 'none'); }
+        function mockLogin(n) { state.user = n; localStorage.setItem('zyntropic_user', n); document.getElementById('userName').innerText = n; closeModals(); showToast(`Welcome, ${n}`); evo.gainXP(50); }
+        function toggleSwitch(el, key) { el.classList.toggle('active'); if(key==='sfw') state.sfw=el.classList.contains('active'); if(key==='nsfw' && el.classList.contains('active')) {document.getElementById('sfwToggle').classList.remove('active'); state.sfw=false;} }
+        function saveSettings() { state.region=document.getElementById('regionSelect').value; closeModals(); resetAndFetch(); showToast("Settings Saved"); }
+        
+        // --- ADMIN SYSTEM ---
+        function toggleAdminLogin(show) {
+            document.getElementById('standardLoginView').style.display = show ? 'none' : 'block';
+            document.getElementById('adminLoginView').style.display = show ? 'block' : 'none';
+        }
+
+        function processAdminLogin() {
+            const email = document.getElementById('adminEmail').value;
+            const pass = document.getElementById('adminPass').value;
+
+            // WARNING: In a real production app, never hardcode credentials on the client-side.
+            // This is solely for the specific requested demonstration.
+            if (email === 'subaruamv4@gmail.com' && pass === 'BUNTYSINGH2004') {
+                state.user = "SYSTEM ADMIN";
+                state.isAdmin = true;
+                localStorage.setItem('zyntropic_user', "SYSTEM ADMIN");
+                document.getElementById('userName').innerText = "SYSTEM ADMIN";
+                
+                // Force Max Level
+                evo.forceAdminLevel();
+                
+                closeModals();
+                document.body.classList.add('admin-mode');
+                document.getElementById('adminPanelLink').style.display = 'flex';
+                showToast("ADMIN ACCESS GRANTED", "admin");
+            } else {
+                showToast("ACCESS DENIED. INVALID CREDENTIALS.", "system");
+            }
+        }
+        
+        // Live Feed (Random Manga)
+        function toggleLiveFeed() { state.liveMode = !state.liveMode; document.getElementById('liveToggle').classList.toggle('active'); if(state.liveMode) { showToast("UPLINK ACTIVE"); fetchLiveItem(); state.liveInterval = setInterval(fetchLiveItem, 8000); } else { showToast("UPLINK SEVERED"); clearInterval(state.liveInterval); } }
+        async function fetchLiveItem() { 
+            try { 
+                const offset = Math.floor(Math.random() * 2000);
+                const url = `${MD_API}/manga?limit=1&offset=${offset}&includes[]=cover_art&contentRating[]=safe`;
+                const res = await sys.fetchSafe(url); 
+                const data = await res.json(); 
+                if(data.data && data.data.length > 0) {
+                    const item = data.data[0];
+                    const title = item.attributes.title.en || "Unknown Manga";
+                    const coverRel = item.relationships.find(r => r.type === 'cover_art');
+                    const img = coverRel ? `${MD_UPLOADS}/covers/${item.id}/${coverRel.attributes.fileName}.256.jpg` : null;
+                    
+                    const card = document.createElement('div'); card.className = 'card'; card.style.borderColor = 'var(--live-color)'; 
+                    card.innerHTML = `<div class="img-wrapper">${img?`<img src="${img}" class="card-img loaded" referrerpolicy="no-referrer">`:''}</div><div class="card-info"><div class="card-title" style="color:var(--live-color)">// LIVE: ${title}</div></div>`; 
+                    card.onclick = () => openDetails(item.id, title, img, item.attributes.description.en, item.attributes.status); 
+                    const grid = document.getElementById('contentGrid');
+                    grid.insertBefore(card, grid.firstChild); 
+                    gsap.from(card, {height:0, opacity:0, duration:0.5}); 
+                }
+            } catch(e){} 
+        }
+
+        function showToast(m, type) { const t = document.createElement('div'); t.className = `toast ${type||''}`; t.innerText = m; document.getElementById('toast-container').appendChild(t); requestAnimationFrame(()=>t.classList.add('show')); setTimeout(()=>{t.classList.remove('show'); setTimeout(()=>t.remove(),400)},3000); }
+        function showSystemToast(m) { const t = document.createElement('div'); t.className = 'toast system'; t.innerText = m; document.getElementById('toast-container').appendChild(t); requestAnimationFrame(()=>t.classList.add('show')); setTimeout(()=>{t.classList.remove('show'); setTimeout(()=>t.remove(),400)},3000); }
+
+        function initThreeJS() {
+            const container = document.getElementById('webgl-container'); if(!container) return;
+            const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x050505, 0.002);
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000); camera.position.z = 5;
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight); container.appendChild(renderer.domElement);
+            const geo = new THREE.BufferGeometry(); const pos = new Float32Array(3000*3);
+            for(let i=0; i<3000; i++) pos[i] = (Math.random()-0.5)*30;
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({size:0.04, color:0xff0055, transparent:true, opacity:0.6});
+            const stars = new THREE.Points(geo, mat); scene.add(stars);
+            window.addEventListener('resize', () => { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+            function animate() { requestAnimationFrame(animate); stars.rotation.y += 0.0005; renderer.render(scene, camera); }
+            animate();
+        }
+        document.getElementById('searchInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') { state.page=1; fetchContent(); } });
+    </script>
+</body>
+</html>
